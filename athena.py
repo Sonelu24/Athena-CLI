@@ -206,6 +206,14 @@ COMMANDS = [
         "Subdomain Takeover Hunter (RFC 1035 DNS CNAME tracer, 25+ cloud fingerprints & SPF/MX/NS audit)",
         "example.com --discover --deep-dns",
     ),
+    (
+        "cloud-audit",
+        "red",
+        "red/cloud_auditor.py",
+        "athena cloud-audit <keyword>",
+        "Cloud Bucket Auditor (AWS S3, GCP, Azure Blob & DO Spaces XML listing & sensitive file audit)",
+        "example-corp -p s3,gcp,azure",
+    ),
 ]
 COMMAND_MAP = {name: (team, script, syntax, desc, example) for name, team, script, syntax, desc, example in COMMANDS}
 BUILTINS = ["help", "list", "web", "secret"]
