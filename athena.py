@@ -143,6 +143,14 @@ COMMANDS = [
         "/var/www/html/uploads",
     ),
     (
+        "live-ir",
+        "blue",
+        "blue/live_ir.py",
+        "athena live-ir [--quick|--bundle]",
+        "Live IR Collector (active sockets, processes, LOLBins, persistence & SHA-256 bundle)",
+        "--quick",
+    ),
+    (
         "map",
         "red",
         "red/site_mapper.py",
