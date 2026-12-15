@@ -198,6 +198,14 @@ COMMANDS = [
         "PHP2Shell Exposure Auditor (audit web upload forms against MIME/extension bypass)",
         "https://example.com/upload.php",
     ),
+    (
+        "takeover",
+        "red",
+        "red/takeover_hunter.py",
+        "athena takeover <domain>",
+        "Subdomain Takeover Hunter (RFC 1035 DNS CNAME tracer, 25+ cloud fingerprints & SPF/MX/NS audit)",
+        "example.com --discover --deep-dns",
+    ),
 ]
 COMMAND_MAP = {name: (team, script, syntax, desc, example) for name, team, script, syntax, desc, example in COMMANDS}
 BUILTINS = ["help", "list", "web", "secret"]
