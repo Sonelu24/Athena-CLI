@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Alexandru Iosif Mocanu (Sonelu). All rights reserved.
 """
-Athena-CLI v2.0 - Purple Team Security Suite (Offensive & Defensive Security)
+Athena-CLI v2.1 - Purple Team Security Suite (Offensive & Defensive Security)
 
 Unified command-line launcher for the Athena Blue Team (defensive / SOC) and
 Red Team (offensive / recon) tools.
@@ -23,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "2.0"
+VERSION = "2.1"
 BASE_DIR = Path(__file__).resolve().parent
 TOOLS_DIR = BASE_DIR / "tools"
 
@@ -78,7 +78,7 @@ BANNER_ART = r"""
      ██╔══██║   ██║   ██╔══██║██╔══╝  ██║╚██╗██║██╔══██║
      ██║  ██║   ██║   ██║  ██║███████╗██║ ╚████║██║  ██║
      ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
-              [ Athena Purple Team Suite v2.0 ]
+              [ Athena Purple Team Suite v2.1 ]
              -- Offensive & Defensive Security --"""
 
 LEGAL_LINE = "        For education & authorized security testing only."
@@ -143,6 +143,22 @@ COMMANDS = [
         "/var/www/html/uploads",
     ),
     (
+        "live-ir",
+        "blue",
+        "blue/live_ir.py",
+        "athena live-ir [--quick|--bundle]",
+        "Live IR Collector (active sockets, processes, LOLBins, persistence & SHA-256 bundle)",
+        "--quick",
+    ),
+    (
+        "sig-scan",
+        "blue",
+        "blue/sig_scanner.py",
+        "athena sig-scan <file|dir>",
+        "YARA Signature Engine (20 SOC rules + custom .yar parser, hex wildcards & SARIF export)",
+        "/var/www/html --ext .php,.sh",
+    ),
+    (
         "map",
         "red",
         "red/site_mapper.py",
@@ -197,6 +213,22 @@ COMMANDS = [
         "athena php2shell-audit <url>",
         "PHP2Shell Exposure Auditor (audit web upload forms against MIME/extension bypass)",
         "https://example.com/upload.php",
+    ),
+    (
+        "takeover",
+        "red",
+        "red/takeover_hunter.py",
+        "athena takeover <domain>",
+        "Subdomain Takeover Hunter (RFC 1035 DNS CNAME tracer, 25+ cloud fingerprints & SPF/MX/NS audit)",
+        "example.com --discover --deep-dns",
+    ),
+    (
+        "cloud-audit",
+        "red",
+        "red/cloud_auditor.py",
+        "athena cloud-audit <keyword>",
+        "Cloud Bucket Auditor (AWS S3, GCP, Azure Blob & DO Spaces XML listing & sensitive file audit)",
+        "example-corp -p s3,gcp,azure",
     ),
 ]
 COMMAND_MAP = {name: (team, script, syntax, desc, example) for name, team, script, syntax, desc, example in COMMANDS}

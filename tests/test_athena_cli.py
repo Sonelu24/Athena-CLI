@@ -49,8 +49,8 @@ class TestAthenaCLI(unittest.TestCase):
         args = athena.split_args('"my folder/file.txt" --demo')
         self.assertEqual(args, ["my folder/file.txt", "--demo"])
 
-    def test_all_14_tool_scripts_exist(self):
-        self.assertEqual(len(athena.COMMANDS), 14)
+    def test_all_tool_scripts_exist(self):
+        self.assertGreaterEqual(len(athena.COMMANDS), 18)
         for name, team, rel_script, _syntax, _desc, _ex in athena.COMMANDS:
             script_path = athena.TOOLS_DIR / rel_script
             self.assertTrue(
