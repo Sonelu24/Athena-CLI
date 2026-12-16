@@ -7,7 +7,7 @@
      ██╔══██║   ██║   ██╔══██║██╔══╝  ██║╚██╗██║██╔══██║
      ██║  ██║   ██║   ██║  ██║███████╗██║ ╚████║██║  ██║
      ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
-              [ Athena Purple Team Suite v2.0 ]
+              [ Athena Purple Team Suite v2.1 ]
              -- Offensive & Defensive Security --
 ```
 
@@ -18,7 +18,7 @@
 
 **Athena-CLI** is an ultra-fast, cross-platform terminal security suite built for penetration testers, incident responders, SOC analysts, and security researchers. 
 
-It unifies **14 production-grade security tools** across both offensive (Red Team) and defensive (Blue Team) disciplines into a single high-performance CLI, powered **100% by the Python standard library** with **zero external pip dependencies**.
+It unifies **18 production-grade security tools** across both offensive (Red Team) and defensive (Blue Team) disciplines into a single high-performance CLI, powered **100% by the Python standard library** with **zero external pip dependencies**.
 
 > 🌐 **Prefer a Graphical Web Dashboard?** Check out [**Athena-Web**](https://github.com/Sonelu24/Athena-Web) - our companion localhost SOC & Recon platform with real-time streaming terminal output, dual red/blue wings, and forensic artifact triage.
 
@@ -38,7 +38,7 @@ It unifies **14 production-grade security tools** across both offensive (Red Tea
 
 ---
 
-## 🛠️ Tool Catalog (14 Subcommands)
+## 🛠️ Tool Catalog (18 Subcommands)
 
 ### 🔵 Blue Team Subcommands (Defensive & SOC Operations)
 
@@ -51,6 +51,8 @@ It unifies **14 production-grade security tools** across both offensive (Red Tea
 | `triage` | `athena triage <file.exe\|elf>` | **Malware Triage Scanner** | Entropy calculation (packed/encrypted code), suspicious PE/ELF headers, dangerous API imports, embedded IP/URL strings |
 | `ioc` | `athena ioc <file\|text>` | **IOC Extractor & Defanger** | Extracts IPv4, IPv6, MD5, SHA-1, SHA-256, CVEs, emails, defangs malicious URLs (`hxxp[://]`), JSON/CSV export |
 | `php2shell-detect` | `athena php2shell-detect <dir>` | **PHP2Shell Detector** | Scans upload directories for polyglot bypasses (`.php5`, `.phtml`, double extensions), hidden eval backdoors |
+| `live-ir` | `athena live-ir [--quick\|--bundle]` | **Live IR Collector** | Captures live Windows/Linux sockets, running processes, LOLBins, Registry/cron persistence & `SHA-256` `.zip` bundles |
+| `sig-scan` | `athena sig-scan <file\|dir>` | **YARA Signature Engine** | Pure-Python `.yar` parser + 20 built-in SOC rules (hex wildcards, UTF-16LE `wide`, polyglots, ransomware) & SARIF export |
 
 ### 🔴 Red Team Subcommands (Offensive & Reconnaissance)
 
@@ -63,6 +65,8 @@ It unifies **14 production-grade security tools** across both offensive (Red Tea
 | `jwt` | `athena jwt <token>` | **JWT Security Auditor** | Tests `alg: none` bypass, weak HMAC secrets brute-force, expired tokens, privilege escalation claims tampering |
 | `tls` | `athena tls <domain[:port]>` | **TLS/SSL Certificate Inspector** | X.509 certificate expiry tracking, weak cipher suites (RC4/3DES), deprecated TLS 1.0/1.1, AIA intermediate fetching |
 | `php2shell-audit` | `athena php2shell-audit <url>` | **PHP2Shell Exposure Auditor** | Audits web server upload handlers against Apache/Nginx MIME mismatches, `.htaccess` overrides, null-byte exploits |
+| `takeover` | `athena takeover <domain>` | **Subdomain Takeover Hunter** | Raw RFC 1035 DNS CNAME chain tracer, 25+ cloud takeover fingerprints, `crt.sh` discovery & dangling `NS`/`MX`/`SPF` audit |
+| `cloud-audit` | `athena cloud-audit <keyword>` | **Cloud Bucket Auditor** | Multi-cloud read-only auditor for AWS S3, GCP Storage, Azure Blob & DO Spaces XML listings and sensitive artifacts |
 
 ---
 
@@ -114,7 +118,7 @@ Simply run `athena` without arguments:
 ```bash
 $ athena
 ```
-Displays the interactive purple console where you can enter a tool number (`[1]` to `[14]`) and press **Enter** to instantly run its built-in `--demo` or pass custom arguments.
+Displays the interactive purple console where you can enter a tool number (`[1]` to `[18]`) and press **Enter** to instantly run its built-in `--demo` or pass custom arguments.
 
 ### 2. Direct Subcommand Execution
 Pass arguments directly to any tool through Athena:
