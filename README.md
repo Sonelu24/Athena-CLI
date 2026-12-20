@@ -179,4 +179,5 @@ $ athena pcapp
 Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full details.
 
 **Author:** Alexandru Iosif Mocanu (Sonelu)  
+**Website:** [Mocanu Security & Dev](https://mocanusecdev.eu)  
 **Copyright:** © 2026 Alexandru Iosif Mocanu (Sonelu). All rights reserved.
