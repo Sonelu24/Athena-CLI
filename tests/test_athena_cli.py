@@ -71,6 +71,8 @@ class TestAthenaCLI(unittest.TestCase):
                     [sys.executable, str(BASE_DIR / "athena.py"), name, "--help"],
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     env=env,
                     timeout=15,
                 )
@@ -96,6 +98,8 @@ class TestAthenaCLI(unittest.TestCase):
                         env=env,
                         capture_output=True,
                         text=True,
+                        encoding="utf-8",
+                        errors="replace",
                         timeout=30,
                     )
                     self.assertIn(
