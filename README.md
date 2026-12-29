@@ -123,6 +123,8 @@ $ athena
 ```
 Displays the interactive purple console where you can enter a tool number (`[1]` to `[18]`) and press **Enter** to instantly run its built-in `--demo` or pass custom arguments.
 
+![Athena-CLI v2.2 Interactive Console on Kali Linux](docs/screenshot.png)
+
 ### 2. Direct Subcommand Execution
 Pass arguments directly to any tool through Athena:
 
