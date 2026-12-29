@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "athena-cli"
-version = "2.1.0"
+version = "2.2.0"
 description = "Athena - Dual-Use Purple Team Security Suite (CLI)"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [
     { name = "Alexandru Iosif Mocanu (Sonelu)" }
@@ -21,8 +21,6 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -39,7 +37,7 @@ Repository = "https://github.com/Sonelu24/Athena-CLI"
 athena = "athena:main"
 
 [tool.setuptools]
-py-modules = ["athena"]
+py-modules = ["athena", "audit_engine"]
 
 [tool.setuptools.package-data]
 "*" = ["tools/**/*.py"]

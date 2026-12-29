@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Alexandru Iosif Mocanu (Sonelu). All rights reserved.
 """
-Automated test suite for Athena-CLI v2.0.
-Verifies command routing, help/version outputs, typo suggestions, and all 14 tools.
+Automated test suite for Athena-CLI v2.2.
+Verifies command routing, help/version outputs, typo suggestions, and all 18 tools (--help & --demo).
 """
 
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -50,7 +51,11 @@ class TestAthenaCLI(unittest.TestCase):
         self.assertEqual(args, ["my folder/file.txt", "--demo"])
 
     def test_all_tool_scripts_exist(self):
-        self.assertGreaterEqual(len(athena.COMMANDS), 18)
+        self.assertEqual(len(athena.COMMANDS), 18)
+        blue = [c for c in athena.COMMANDS if c[1] == "blue"]
+        red = [c for c in athena.COMMANDS if c[1] == "red"]
+        self.assertEqual(len(blue), 9)
+        self.assertEqual(len(red), 9)
         for name, team, rel_script, _syntax, _desc, _ex in athena.COMMANDS:
             script_path = athena.TOOLS_DIR / rel_script
             self.assertTrue(
@@ -58,7 +63,7 @@ class TestAthenaCLI(unittest.TestCase):
                 f"Missing script for '{name}' ({team}): {script_path}",
             )
 
-    def test_all_14_tools_help_subcommand(self):
+    def test_all_18_tools_help_subcommand(self):
         env = dict(os.environ, PYTHONIOENCODING="utf-8", NO_COLOR="1")
         for name, _team, _script, _syntax, _desc, _ex in athena.COMMANDS:
             with self.subTest(tool=name):
@@ -74,6 +79,39 @@ class TestAthenaCLI(unittest.TestCase):
                     0,
                     f"Tool '{name} --help' failed with code {proc.returncode}: {proc.stderr}",
                 )
+
+    def test_all_18_tools_demo_execution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(
+                os.environ,
+                PYTHONIOENCODING="utf-8",
+                NO_COLOR="1",
+                ATHENA_CLI_DB_PATH=str(Path(tmp) / "cli_demo_test.db"),
+            )
+            for name, team, _script, _syntax, _desc, _ex in athena.COMMANDS:
+                with self.subTest(tool=name, team=team):
+                    proc = subprocess.run(
+                        [sys.executable, str(BASE_DIR / "athena.py"), name, "--demo"],
+                        cwd=tmp,
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                    self.assertIn(
+                        proc.returncode,
+                        (0, 2),
+                        f"Tool '{name} --demo' exited {proc.returncode}: {proc.stderr}",
+                    )
+                    self.assertFalse(
+                        proc.stderr.strip(),
+                        f"Unexpected stderr from '{name} --demo': {proc.stderr}",
+                    )
+                    self.assertGreater(
+                        len(proc.stdout.strip()),
+                        120,
+                        f"Tool '{name} --demo' produced unexpectedly short output",
+                    )
 
 
 if __name__ == "__main__":

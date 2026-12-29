@@ -20,6 +20,12 @@ ENV/
 .coverage
 htmlcov/
 
+# Local SQLite history databases
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.db-journal
+
 # OS / Editor metadata
 .DS_Store
 Thumbs.db

@@ -7,12 +7,13 @@
      ██╔══██║   ██║   ██╔══██║██╔══╝  ██║╚██╗██║██╔══██║
      ██║  ██║   ██║   ██║  ██║███████╗██║ ╚████║██║  ██║
      ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
-              [ Athena Purple Team Suite v2.1 ]
+              [ Athena Purple Team Suite v2.2 ]
              -- Offensive & Defensive Security --
 ```
 
+[![CI](https://github.com/Sonelu24/Athena-CLI/actions/workflows/ci.yml/badge.svg)](https://github.com/Sonelu24/Athena-CLI/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
-[![Python: 3.8+](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
+[![Python: 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Pure%20Stdlib)-brightgreen.svg)](#features)
 [![Platform](https://img.shields.io/badge/Platform-Kali%20Linux%20%7C%20Parrot%20%7C%20Ubuntu%20%7C%20Windows-blueviolet.svg)](#installation)
 
@@ -28,12 +29,14 @@ It unifies **18 production-grade security tools** across both offensive (Red Tea
 
 ## ⚡ Features
 
-- **Zero External Dependencies:** Runs anywhere Python 3.8+ is installed without `pip install` headaches, C-extension compilation errors, or dependency conflicts.
+- **Zero External Dependencies:** Runs anywhere Python 3.10+ is installed without `pip install` headaches, C-extension compilation errors, or dependency conflicts.
 - **Native Kali Linux & Cross-Platform:** Designed for seamless integration into Kali Linux, Parrot OS, Ubuntu, Debian, Fedora, Arch, and Windows (PowerShell / CMD).
 - **Vibrant ANSI Visuals:** Auto-detects terminal capabilities, supporting rich glowing purple ANSI visuals, while honoring `NO_COLOR` and non-tty pipelines for script automation.
 - **Dual Operating Modes:**
   - **Interactive TUI Menu:** Run `athena` with no arguments to launch an interactive 2-column console selector with built-in `--demo` shortcuts.
   - **Direct Command Router:** Run tools directly via subcommands (e.g. `athena pcap capture.pcapng -o report.json`) with transparent argument pass-through and exit code preservation.
+- **Chained Audits & Executive HTML Reports:** Run `athena audit <web|host|purple> [target] -o report.html` to chain multiple tools automatically and generate a Print-to-PDF ready report.
+- **Persistent CLI History (`~/.athena/history.db`):** Automatically logs tool & audit runs in local SQLite (`athena history`, `athena history show <id>`, `athena history search <q>`, `athena history clear`).
 - **Built-in Self-Testing (`--demo`):** Every single tool includes a standalone demo mode generating realistic forensic mock data or safe test requests.
 
 ---
@@ -140,7 +143,21 @@ athena cve requirements.txt --min-severity HIGH
 athena jwt eyJhbGciOi... --wordlist rockyou.txt
 ```
 
-### 3. Built-in Demos
+### 3. Chained Audits & Persistent History
+```bash
+# Chain Web Perimeter tools (headers, tls, takeover, cloud-audit, map) into an HTML report
+athena audit web https://example.com -o perimeter_report.html
+
+# Run offline Full Purple demo audit
+athena audit purple --demo -o demo_audit.html
+
+# View, search, inspect, or clear persistent local CLI history
+athena history
+athena history show <id>
+athena history search sig-scan
+```
+
+### 4. Built-in Demos
 Every tool can be tested instantly without needing live test files:
 
 ```bash
@@ -151,7 +168,7 @@ athena cve --demo
 athena tls --demo
 ```
 
-### 4. Help & Typo Suggestions
+### 5. Help & Typo Suggestions
 ```bash
 # Show command reference
 athena --help

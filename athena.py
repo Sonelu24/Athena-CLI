@@ -1,29 +1,38 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Alexandru Iosif Mocanu (Sonelu). All rights reserved.
 """
-Athena-CLI v2.1 - Purple Team Security Suite (Offensive & Defensive Security)
+Athena-CLI v2.2 - Purple Team Security Suite (Offensive & Defensive Security)
 
 Unified command-line launcher for the Athena Blue Team (defensive / SOC) and
-Red Team (offensive / recon) tools.
+Red Team (offensive / recon) tools, chained assessments, and CLI scan history.
 
 Usage:
-    athena                      Interactive menu
-    athena <command> [args]     Run a tool directly, forwarding all arguments
-    athena list                 Show the command table with instructions
+    athena                                    Interactive menu
+    athena <command> [args]                   Run a tool directly, forwarding all arguments
+    athena audit <web|host|purple> [target]   Run a multi-tool chained audit & export HTML/MD/JSON report
+    athena history [list|show <id>|clear]     Inspect or clear local CLI scan history (~/.athena/history.db)
+    athena list                               Show the command table with instructions
     athena --help | --version
 
 For education and authorized security testing only.
 """
 
+import argparse
 import difflib
+import json
 import os
 import shlex
+import sqlite3
 import subprocess
 import sys
 import time
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "2.1"
+import audit_engine
+
+VERSION = "2.2"
 BASE_DIR = Path(__file__).resolve().parent
 TOOLS_DIR = BASE_DIR / "tools"
 
@@ -78,7 +87,7 @@ BANNER_ART = r"""
      ██╔══██║   ██║   ██╔══██║██╔══╝  ██║╚██╗██║██╔══██║
      ██║  ██║   ██║   ██║  ██║███████╗██║ ╚████║██║  ██║
      ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
-              [ Athena Purple Team Suite v2.1 ]
+              [ Athena Purple Team Suite v2.2 ]
              -- Offensive & Defensive Security --"""
 
 LEGAL_LINE = "        For education & authorized security testing only."
@@ -232,7 +241,7 @@ COMMANDS = [
     ),
 ]
 COMMAND_MAP = {name: (team, script, syntax, desc, example) for name, team, script, syntax, desc, example in COMMANDS}
-BUILTINS = ["help", "list", "web", "secret"]
+BUILTINS = ["help", "list", "web", "audit", "history", "secret"]
 
 
 # --------------------------------------------------------------------------- output helpers
@@ -256,20 +265,24 @@ def print_command_table() -> None:
 def print_help() -> None:
     print_banner()
     print(f"{BOLD}USAGE{RESET}")
-    print("  athena                       Open the interactive menu")
-    print("  athena <command> [args]      Run a tool (all arguments are passed through)")
-    print("  athena <command> --help      Show that specific tool's complete options")
-    print("  athena list                  Show the command & instructions table")
-    print("  athena --version             Show version info\n")
+    print("  athena                                    Open the interactive menu")
+    print("  athena <command> [args]                   Run a tool (all arguments are passed through)")
+    print("  athena <command> --help                   Show that specific tool's complete options")
+    print("  athena audit <web|host|purple> [target]   Run a multi-tool chained audit (--demo, -o report.html)")
+    print("  athena history [list|show <id>|clear]     View local CLI run & audit history")
+    print("  athena list                               Show the command & instructions table")
+    print("  athena --version                          Show version info\n")
     print(f"{BOLD}COMMANDS & INSTRUCTIONS{RESET}")
     print_command_table()
-    print(f"  {PURPLE}{BOLD}OTHER{RESET}")
+    print(f"  {PURPLE}{BOLD}AUTOMATION, HISTORY & PLATFORM{RESET}")
+    print(f"    {PURPLE}{'audit':<17}{RESET} {'athena audit <profile> [target]':<34} Chained Red/Blue/Purple audit + HTML/MD/JSON report")
+    print(f"    {PURPLE}{'history':<17}{RESET} {'athena history [show <id>|clear]':<34} Persistent SQLite CLI scan history (~/.athena/history.db)")
     print(f"    {PURPLE}{'web':<17}{RESET} {'athena web':<34} Web dashboard (provided by Athena-Web)\n")
     print(f"{BOLD}QUICK EXAMPLES{RESET}")
     print("  athena pcap capture.pcapng -o report.json")
     print("  athena map https://example.com -m 30")
-    print("  athena tls example.com --enum-ciphers")
-    print("  athena cve requirements.txt")
+    print("  athena audit web https://example.com -o audit.html")
+    print("  athena audit purple --demo -o demo_report.html")
     print("  athena pcap --demo     (every tool supports --demo!)\n")
 
 
@@ -340,10 +353,284 @@ def print_secret_poem(fast: bool = False) -> int:
     return 0
 
 
+# --------------------------------------------------------------------------- CLI SQLite history
+def _cli_history_db() -> Path:
+    custom = os.environ.get("ATHENA_CLI_DB_PATH")
+    return Path(custom) if custom else (Path.home() / ".athena" / "history.db")
+
+
+def _open_cli_history_conn() -> sqlite3.Connection:
+    db_path = _cli_history_db()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path), timeout=15.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS cli_history (
+            id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL,
+            command TEXT NOT NULL,
+            team TEXT NOT NULL,
+            args_json TEXT NOT NULL,
+            exit_code INTEGER,
+            duration_sec REAL,
+            summary TEXT NOT NULL,
+            details TEXT NOT NULL DEFAULT '',
+            created_at REAL NOT NULL
+        )
+        """
+    )
+    conn.commit()
+    return conn
+
+
+def _sanitize_args_for_history(command: str, args: list[str]) -> list[str]:
+    if command != "breach":
+        return list(args)
+    sanitized: list[str] = []
+    skip_next = False
+    for tok in args:
+        if skip_next:
+            sanitized.append("<redacted>")
+            skip_next = False
+        elif tok in ("-p", "--password"):
+            sanitized.append(tok)
+            skip_next = True
+        elif tok.startswith("-"):
+            sanitized.append(tok)
+        else:
+            sanitized.append("<redacted>")
+    return sanitized
+
+
+def _record_cli_history(
+    *,
+    entry_id: str | None = None,
+    kind: str,
+    command: str,
+    team: str,
+    args: list[str],
+    exit_code: int,
+    duration_sec: float,
+    summary: str,
+    details: str = "",
+) -> str | None:
+    eid = entry_id or uuid.uuid4().hex[:10]
+    try:
+        conn = _open_cli_history_conn()
+        try:
+            conn.execute(
+                """
+                INSERT INTO cli_history (
+                    id, kind, command, team, args_json, exit_code, duration_sec, summary, details, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    eid,
+                    kind,
+                    command,
+                    team,
+                    json.dumps(_sanitize_args_for_history(command, args)),
+                    int(exit_code),
+                    round(float(duration_sec), 2),
+                    summary,
+                    details,
+                    time.time(),
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return eid
+    except Exception:
+        return None
+
+
+def handle_history_command(argv: list[str]) -> int:
+    """Implements `athena history [list|show <id>|clear|search <query>]`."""
+    sub = argv[0].lower() if argv else "list"
+    if sub in ("-h", "--help", "help"):
+        print(f"{BOLD}USAGE{RESET}")
+        print("  athena history [list] [limit]    List recent CLI runs & chained audits")
+        print("  athena history search <query>    Filter history by tool, target, or summary")
+        print("  athena history show <id>         Show full details for a history ID (or prefix)")
+        print("  athena history clear             Delete all saved local CLI history")
+        return 0
+
+    try:
+        conn = _open_cli_history_conn()
+    except Exception as exc:
+        print(f"{RED}[!] Could not open CLI history database: {exc}{RESET}", file=sys.stderr)
+        return 1
+
+    try:
+        if sub == "clear":
+            cur = conn.execute("DELETE FROM cli_history")
+            conn.commit()
+            print(f"{PURPLE}[*] Cleared {cur.rowcount} CLI history record(s) from {_cli_history_db()}.{RESET}")
+            return 0
+
+        if sub == "show":
+            if len(argv) < 2:
+                print(f"{RED}[!] Usage: athena history show <id>{RESET}", file=sys.stderr)
+                return 1
+            target_id = argv[1].strip()
+            rows = conn.execute(
+                "SELECT * FROM cli_history WHERE id = ? OR id LIKE ? ORDER BY created_at DESC LIMIT 5",
+                (target_id, f"{target_id}%"),
+            ).fetchall()
+            if not rows:
+                print(f"{RED}[!] No CLI history record matching '{target_id}'.{RESET}", file=sys.stderr)
+                return 1
+            row = rows[0]
+            ts = datetime.fromtimestamp(row["created_at"], timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+            args_str = " ".join(json.loads(row["args_json"] or "[]"))
+            print(f"{PURPLE}{BOLD}=== Athena CLI History Record [{row['id']}] ==={RESET}")
+            print(f"  Command   : athena {row['command']} {args_str}".rstrip())
+            print(f"  Kind/Team : {row['kind']} / {row['team']}")
+            print(f"  Timestamp : {ts}")
+            print(f"  Exit Code : {row['exit_code']}  |  Duration: {row['duration_sec']}s")
+            print(f"  Summary   : {row['summary']}")
+            if row["details"]:
+                print(f"\n{CYAN}{row['details']}{RESET}")
+            return 0
+
+        limit = 20
+        query = ""
+        if sub == "search" and len(argv) >= 2:
+            query = " ".join(argv[1:]).strip()
+        elif sub == "list" and len(argv) >= 2 and argv[1].isdigit():
+            limit = max(1, min(int(argv[1]), 100))
+        elif sub.isdigit():
+            limit = max(1, min(int(sub), 100))
+
+        if query:
+            like = f"%{query}%"
+            rows = conn.execute(
+                "SELECT * FROM cli_history WHERE command LIKE ? OR args_json LIKE ? OR summary LIKE ? ORDER BY created_at DESC LIMIT ?",
+                (like, like, like, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM cli_history ORDER BY created_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+
+        print(f"{PURPLE}{BOLD}[ Athena CLI History ({len(rows)} record(s)) ]{RESET}  {DIM}DB: {_cli_history_db()}{RESET}")
+        if not rows:
+            print(f"  {DIM}No history recorded yet. Run any tool or `athena audit purple --demo`.{RESET}")
+            return 0
+
+        print(f"  {'ID':<11} {'Timestamp (UTC)':<20} {'Wing':<7} {'Command':<22} {'Dur':<7} {'Summary'}")
+        print("  " + "-" * 92)
+        for r in rows:
+            ts = datetime.fromtimestamp(r["created_at"], timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            args_list = json.loads(r["args_json"] or "[]")
+            cmd_lbl = f"{r['command']} {' '.join(args_list[:2])}".strip()[:21]
+            print(f"  {CYAN}{r['id']:<11}{RESET} {DIM}{ts:<20}{RESET} {r['team']:<7} {cmd_lbl:<22} {r['duration_sec']:<6}s {r['summary']}")
+        return 0
+    finally:
+        conn.close()
+
+
+def handle_audit_command(argv: list[str]) -> int:
+    """Implements `athena audit <web|host|purple> [target] [--demo] [-o report.html|.md|.json]`."""
+    parser = argparse.ArgumentParser(
+        prog="athena audit",
+        description="Run a coordinated multi-tool chained audit and export an Executive HTML/MD/JSON report.",
+    )
+    parser.add_argument(
+        "profile",
+        nargs="?",
+        help="Audit profile: web (Offensive), host (Defensive), or purple (Combined)",
+    )
+    parser.add_argument("target", nargs="?", help="Target URL/domain (for web/purple) or directory path (for host)")
+    parser.add_argument("--demo", action="store_true", help="Run offline chained audit showcase using built-in tool demos")
+    parser.add_argument("-o", "--output", help="Export report to .html (Print-to-PDF ready), .md, or .json")
+    parser.add_argument("--timeout", type=float, default=45.0, help="Per-tool timeout in seconds (default: 45)")
+    args = parser.parse_args(argv)
+
+    profile = (args.profile or "").strip().lower()
+    target = args.target
+    if args.demo and not profile:
+        profile = "purple"
+    elif profile not in audit_engine.AUDIT_PROFILES and not target and args.demo:
+        # Handle edge where someone passes target without profile in demo
+        target = profile
+        profile = "purple"
+
+    if profile not in audit_engine.AUDIT_PROFILES:
+        print(f"{RED}[!] Please choose an audit profile: web, host, or purple.{RESET}", file=sys.stderr)
+        print("    Example: athena audit web https://example.com -o report.html", file=sys.stderr)
+        print("    Demo   : athena audit purple --demo -o demo_audit.html", file=sys.stderr)
+        return 1
+
+    prof_meta = audit_engine.AUDIT_PROFILES[profile]
+    print_banner()
+    print(f"{PURPLE}{BOLD}==> Chained Audit: {prof_meta['title']} [{profile}]{RESET}")
+    print(f"    {DIM}Modules : {', '.join(prof_meta['tools'])}{RESET}")
+    print(f"    {DIM}Target  : {target or prof_meta['default_target']}{' (DEMO MODE)' if args.demo else ''}{RESET}\n")
+
+    def _on_step(idx: int, total: int, tool_key: str, phase: str, res: dict | None) -> None:
+        if phase == "start":
+            print(f"  {CYAN}[{idx}/{total}]{RESET} Running {BOLD}{tool_key:<13}{RESET} ...", end=" ", flush=True)
+        elif phase == "done" and res is not None:
+            badges = []
+            if res["critical_count"]:
+                badges.append(f"{RED}{res['critical_count']} CRIT{RESET}")
+            if res["high_count"]:
+                badges.append(f"{GOLD}{res['high_count']} HIGH{RESET}")
+            if res["medium_count"]:
+                badges.append(f"{PURPLE}{res['medium_count']} MED{RESET}")
+            status_txt = ", ".join(badges) if badges else f"{CYAN}CLEAN{RESET}"
+            print(f"done ({res['duration_sec']}s | {status_txt})")
+
+    audit = audit_engine.run_chained_audit(
+        profile,
+        target,
+        demo=args.demo,
+        tools_dir=TOOLS_DIR,
+        on_step=_on_step,
+        timeout_per_tool=args.timeout,
+    )
+
+    print("\n" + "=" * 78)
+    print(
+        f"  {BOLD}POSTURE GRADE:{RESET} {PURPLE}{BOLD}{audit['grade']}{RESET} ({audit['score']}/100)  |  "
+        f"{BOLD}VERDICT:{RESET} {audit['verdict']}"
+    )
+    print(
+        f"  {BOLD}FINDINGS     :{RESET} {audit['critical_count']} Critical | "
+        f"{audit['high_count']} High | {audit['medium_count']} Medium  |  Duration: {audit['duration_sec']}s"
+    )
+    print(f"  {BOLD}MITRE ATT&CK :{RESET} {', '.join(audit['mitre_tags']) or 'None'}")
+    print("=" * 78)
+
+    if args.output:
+        saved = audit_engine.write_audit_report(audit, Path(args.output))
+        print(f"{CYAN}[+] Exported executive audit report to: {saved}{RESET}")
+
+    details_text = audit_engine.render_markdown_report(audit)
+    hist_id = _record_cli_history(
+        entry_id=audit["id"],
+        kind="audit",
+        command=f"audit {profile}",
+        team=audit["team"],
+        args=([target] if target else []) + (["--demo"] if args.demo else []),
+        exit_code=0,
+        duration_sec=audit["duration_sec"],
+        summary=f"Grade {audit['grade']} ({audit['score']}/100) - {audit['critical_count']}C/{audit['high_count']}H/{audit['medium_count']}M",
+        details=details_text[:16000],
+    )
+    if hist_id:
+        print(f"{DIM}[*] Saved to CLI history (athena history show {hist_id}){RESET}")
+    return 0
+
+
 # --------------------------------------------------------------------------- dispatcher
 def run_tool(command: str, args: list[str]) -> int:
-    """Runs a tool script with the current Python interpreter and returns its exit code."""
-    script = COMMAND_MAP[command][1]
+    """Runs a tool script with the current Python interpreter and records CLI history."""
+    team, script = COMMAND_MAP[command][0], COMMAND_MAP[command][1]
     script_path = TOOLS_DIR / script
     if not script_path.is_file():
         print(f"{RED}[!] Tool script not found: {script_path}{RESET}", file=sys.stderr)
@@ -351,12 +638,26 @@ def run_tool(command: str, args: list[str]) -> int:
 
     env = dict(os.environ)
     env.setdefault("PYTHONIOENCODING", "utf-8")
+    t0 = time.time()
     try:
         completed = subprocess.run([sys.executable, str(script_path), *args], env=env)
+        rc = completed.returncode
     except KeyboardInterrupt:
         print(f"\n{DIM}[*] Interrupted.{RESET}")
-        return 130
-    return completed.returncode
+        rc = 130
+
+    if not any(flag in args for flag in ("-h", "--help")):
+        dur = round(time.time() - t0, 2)
+        _record_cli_history(
+            kind="tool",
+            command=command,
+            team=team,
+            args=args,
+            exit_code=rc,
+            duration_sec=dur,
+            summary=f"exit={rc} ({dur}s)",
+        )
+    return rc
 
 
 def suggest(command: str) -> str | None:
@@ -392,7 +693,7 @@ def print_menu() -> None:
             right = f"{RED}[{i + 1 + len(blue):>2}]{RESET} {BOLD}{name:<16}{RESET} {DIM}{param}{RESET}"
         padding = " " * max(2, (col_width - len(left_plain)))
         print(f"  {left}{padding}{right}")
-    print(f"\n  {PURPLE}[h]{RESET} Help   {PURPLE}[q]{RESET} Quit\n")
+    print(f"\n  {PURPLE}[a]{RESET} Audit   {PURPLE}[r]{RESET} History   {PURPLE}[h]{RESET} Help   {PURPLE}[q]{RESET} Quit\n")
 
 
 def interactive_menu() -> int:
@@ -413,6 +714,12 @@ def interactive_menu() -> int:
             continue
         if choice in ("l", "list"):
             print_command_table()
+            continue
+        if choice in ("a", "audit"):
+            handle_audit_command(["purple", "--demo"])
+            continue
+        if choice in ("r", "history"):
+            handle_history_command(["list"])
             continue
         if choice in ("secret", "--secret", "owl"):
             print_secret_poem()
@@ -484,6 +791,10 @@ def main(argv: list[str] | None = None) -> int:
     if command == "web":
         print(f"{PURPLE}[*] The Athena web dashboard is provided by the separate Athena-Web repository.{RESET}")
         return 0
+    if command == "audit":
+        return handle_audit_command(rest)
+    if command == "history":
+        return handle_history_command(rest)
     if command in ("secret", "--secret", "owl"):
         return print_secret_poem(fast=("--fast" in rest))
     if command in COMMAND_MAP:

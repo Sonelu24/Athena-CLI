@@ -19,7 +19,7 @@ cat << "BANNER"
      ██╔══██║   ██║   ██╔══██║██╔══╝  ██║╚██╗██║██╔══██║
      ██║  ██║   ██║   ██║  ██║███████╗██║ ╚████║██║  ██║
      ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
-              [ Athena Purple Team Suite v2.0 ]
+              [ Athena Purple Team Suite v2.2 ]
              -- Offensive & Defensive Security --
 BANNER
 echo -e "${RESET}"
