@@ -168,6 +168,14 @@ COMMANDS = [
         "/var/www/html --ext .php,.sh",
     ),
     (
+        "weblog",
+        "blue",
+        "blue/weblog_hunter.py",
+        "athena weblog <access.log|.gz|dir>",
+        "Web & WAF Log Forensics Hunter (multi-pass evasion decoding, SQLi/LFI/SSRF, C2 beacons & blocklists)",
+        "/var/log/nginx/access.log --export-blocklist deny.conf",
+    ),
+    (
         "map",
         "red",
         "red/site_mapper.py",
@@ -238,6 +246,14 @@ COMMANDS = [
         "athena cloud-audit <keyword>",
         "Cloud Bucket Auditor (AWS S3, GCP, Azure Blob & DO Spaces XML listing & sensitive file audit)",
         "example-corp -p s3,gcp,azure",
+    ),
+    (
+        "portscan",
+        "red",
+        "red/port_scanner.py",
+        "athena portscan <target> [--mode passive|whisper|fast]",
+        "Stealth Origin, Service & Port Auditor (WAF origin unmasking, IPv4/v6, Whisper jitter & safe protocol probes)",
+        "example.com --mode passive --origin",
     ),
 ]
 COMMAND_MAP = {name: (team, script, syntax, desc, example) for name, team, script, syntax, desc, example in COMMANDS}

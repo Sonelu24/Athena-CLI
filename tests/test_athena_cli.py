@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Alexandru Iosif Mocanu (Sonelu). All rights reserved.
 """
 Automated test suite for Athena-CLI v2.2.
-Verifies command routing, help/version outputs, typo suggestions, and all 18 tools (--help & --demo).
+Verifies command routing, help/version outputs, typo suggestions, and all 20 tools (--help & --demo).
 """
 
 import os
@@ -51,11 +51,11 @@ class TestAthenaCLI(unittest.TestCase):
         self.assertEqual(args, ["my folder/file.txt", "--demo"])
 
     def test_all_tool_scripts_exist(self):
-        self.assertEqual(len(athena.COMMANDS), 18)
+        self.assertEqual(len(athena.COMMANDS), 20)
         blue = [c for c in athena.COMMANDS if c[1] == "blue"]
         red = [c for c in athena.COMMANDS if c[1] == "red"]
-        self.assertEqual(len(blue), 9)
-        self.assertEqual(len(red), 9)
+        self.assertEqual(len(blue), 10)
+        self.assertEqual(len(red), 10)
         for name, team, rel_script, _syntax, _desc, _ex in athena.COMMANDS:
             script_path = athena.TOOLS_DIR / rel_script
             self.assertTrue(
@@ -63,7 +63,7 @@ class TestAthenaCLI(unittest.TestCase):
                 f"Missing script for '{name}' ({team}): {script_path}",
             )
 
-    def test_all_18_tools_help_subcommand(self):
+    def test_all_20_tools_help_subcommand(self):
         env = dict(os.environ, PYTHONIOENCODING="utf-8", NO_COLOR="1")
         for name, _team, _script, _syntax, _desc, _ex in athena.COMMANDS:
             with self.subTest(tool=name):
@@ -82,7 +82,7 @@ class TestAthenaCLI(unittest.TestCase):
                     f"Tool '{name} --help' failed with code {proc.returncode}: {proc.stderr}",
                 )
 
-    def test_all_18_tools_demo_execution(self):
+    def test_all_20_tools_demo_execution(self):
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(
                 os.environ,
